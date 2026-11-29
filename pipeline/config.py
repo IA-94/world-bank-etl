@@ -37,3 +37,13 @@ PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
 PROCESSED_FILE = (
     PROCESSED_DIR / "manufacturing_chl_2000_2024.csv"
 )
+
+# Database configuration
+DATABASE_DIR = PROJECT_ROOT / "data" / "database"
+
+DATABASE_FILE = DATABASE_DIR / "world_bank.db"
+
+# SQL schema definition
+SQL_DIR = PROJECT_ROOT / "pipeline" / "sql"
+
+DATABASE_SCHEMA_FILE = SQL_DIR / "create_observations.sql"

@@ -27,6 +27,7 @@ development indicators from the World Bank API.
 - Git
 - Visual Studio Code
 - Pandas 3.1.1
+- SQLite 3.50.4
 
 ## Implemented Functionality
 
@@ -67,17 +68,26 @@ dedicated validation functions before and after transformation.
 Invalid datasets are rejected before processed data
 persistence.
 
+### Loading
+
+- Independent ingestion and revalidation of processed CSV data.
+- SQLite database initialization using version-controlled SQL.
+- Database-level data quality constraints.
+- Parameterized bulk upserts.
+- Automatic transaction commit and rollback.
+- Idempotent loading for identical input.
+
 ## Architecture
 
 The project follows a modular, function-based architecture,
 applying separation of concerns to configuration,
 data extraction, transformation, schema definition,
-validation, processed data persistence, and pipeline
+validation, processed data persistence, loading and pipeline
 orchestration.
 
-The extraction and transformation modules expose
-reusable functions that can be executed independently
-of the main pipeline.
+The extraction, transformation and loading modules
+expose reusable functions that can be executed
+independently of the main pipeline.
 
 ### Execution Flow
 
@@ -91,12 +101,16 @@ flowchart TD
     F --> G[CSV serialization]
     G --> H[Round-trip validation]
     H --> I[Processed CSV]
+    I --> J[Load]
+    J --> M[SQLite Database]
+    K -.-> J
+    N[create_observations.sql] -.-> J
 
-    J[config.py] -.-> B
-    J -.-> F
-    K[schema.py] -.-> E
-    K -.-> D
+    K[config.py] -.-> B
     K -.-> F
+    L[schema.py] -.-> E
+    L -.-> D
+    L -.-> F
 ```
 
 ## Project Structure
@@ -104,12 +118,16 @@ flowchart TD
 ```text
 world-bank-etl/
 ├── data/
+|   ├── database/
 │   ├── raw/
 │   └── processed/
 ├── pipeline/
+│   ├── sql/
+│   │   └── create_observations.sql
 │   ├── __init__.py
 │   ├── config.py
 │   ├── extract.py
+│   ├── load.py
 │   ├── schema.py
 │   ├── transform.py
 │   └── validation.py
@@ -127,14 +145,17 @@ world-bank-etl/
 | `pipeline/__init__.py` | Python package initialization |
 | `pipeline/config.py` | Centralized project and API configuration |
 | `pipeline/extract.py` | Data extraction, profiling, persistence and integrity validation |
+| `pipeline/load.py` | Data load, integrity validation (second layer) |
 | `data/raw/` | Original API responses |
 | `requirements.txt` | Python dependency specification |
 | `pipeline/schema.py` | Centralized column mappings, target data types, composite key and dimensional requirements |
 | `pipeline/transform.py` | Data ingestion, transformation and processed data persistence |
 | `pipeline/validation.py` | Source and processed data quality enforcement |
 | `data/processed/` | Validated and standardized datasets |
+| `data/database` | Loaded and validated database |
+| `pipeline/sql/create_observations.sql` | Relational database schema and constraints |
 
-Both raw and processed data directories are generated
+Raw, processed data, and database directories are generated
 during pipeline execution and excluded from Git
 version control.
 
@@ -211,6 +232,7 @@ python etl.py
 
 - Raw data: `data/raw/manufacturing_chl_2000_2024.json`
 - Processed data: `data/processed/manufacturing_chl_2000_2024.csv`
+- Database: `data/database/world_bank.db`
 
 ## Testing and Validation
 
@@ -228,6 +250,10 @@ regression, integration and end-to-end testing.
 | Deterministic processed output | Passed |
 | End-to-end pipeline execution | Passed |
 | Raw-to-processed consistency | Passed |
+| Database constraint negative tests | 8/8 passed |
+| Database loading idempotency | Passed |
+| CSV-to-database consistency | Passed |
+| Repeated end-to-end ETL execution | Passed |
 
 Negative testing covered duplicate observations,
 missing years, incorrect country codes, invalid
@@ -256,7 +282,7 @@ permanent test suite.
 - [x] Processed data persistence
 - [x] Negative testing
 - [x] End-to-end integration testing
-- [ ] Data loading
+- [x] Data loading
 - [ ] Exploratory data analysis
 - [ ] Pipeline deployment
 
@@ -272,4 +298,3 @@ permanent test suite.
 - No transactional consistency across pipeline stages.
 - No automated test suite.
 - Console-based reporting instead of structured logging.
-- No relational database integration yet.

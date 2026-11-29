@@ -15,6 +15,7 @@ __pycache__/
 # Generated data
 data/raw/
 data/processed/
+data/database/
 
 # Local editor configuration
 .vscode/
