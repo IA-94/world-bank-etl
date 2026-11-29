@@ -1,0 +1,64 @@
+
+name: World Bank ETL Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - 'feature/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run-pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      MPLBACKEND: Agg
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Check dependencies
+        run: python -m pip check
+
+      - name: Execute ETL pipeline
+        run: python etl.py
+
+      - name: Remove existing figures
+        run: |
+          rm -f reports/figures/trend.png
+          rm -f reports/figures/annual_changes.png
+          rm -f reports/figures/period_averages.png
+
+      - name: Execute exploratory analysis
+        run: python analyze.py
+
+      - name: Verify generated outputs
+        run: |
+          test -s data/raw/manufacturing_chl_2000_2024.json
+          test -s data/processed/manufacturing_chl_2000_2024.csv
+          test -s data/database/world_bank.db
+          test -s reports/figures/trend.png
+          test -s reports/figures/annual_changes.png
+          test -s reports/figures/period_averages.png
+
+      - name: Upload analytical figures
+        uses: actions/upload-artifact@v6
+        with:
+          name: analytical-figures
+          path: reports/figures/*.png
+          if-no-files-found: error
+          retention-days: 14
