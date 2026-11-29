@@ -26,6 +26,7 @@ development indicators from the World Bank API.
 - Requests
 - Git
 - Visual Studio Code
+- Pandas 3.1.1
 
 ## Implemented Functionality
 
@@ -39,34 +40,63 @@ development indicators from the World Bank API.
 - Raw JSON persistence.
 - Binary and semantic integrity validation.
 
+### Transformation
+
+- Independent ingestion of persisted raw JSON data.
+- Conversion of raw observations into Pandas DataFrames.
+- Centralized target schema definition.
+- Column selection and renaming.
+- Strict numerical and data type conversion.
+- Deterministic sorting by composite key.
+- Source and processed data validation.
+- CSV serialization and schema-aware deserialization.
+- Round-trip integrity validation.
+- Temporary file persistence and atomic replacement.
+- Idempotent processed output for identical raw input.
+
 ### Data Quality
 
 The initial extraction returned 25 annual observations,
 with no missing years, duplicate years or null
 observation values.
 
+Data quality requirements are defined through centralized
+configuration and schema specifications and enforced by
+dedicated validation functions before and after transformation.
+
+Invalid datasets are rejected before processed data
+persistence.
+
 ## Architecture
 
 The project follows a modular, function-based architecture,
 applying separation of concerns to configuration,
-data extraction and pipeline orchestration.
+data extraction, transformation, schema definition,
+validation, processed data persistence, and pipeline
+orchestration.
 
-The extraction module exposes reusable functions that
-can be executed independently of the main pipeline.
+The extraction and transformation modules expose
+reusable functions that can be executed independently
+of the main pipeline.
 
 ### Execution Flow
 
 ```mermaid
 flowchart TD
-    A[etl.py] --> B[extract]
-    C[config.py] -. Configuration .-> B
-    B --> D[Fetch data]
-    D --> E[Deserialize JSON]
-    E --> F[Inspect response]
-    F --> G[Profile data]
-    G --> H[Persist raw data]
-    H --> I[Validate integrity]
-    I --> J[Raw JSON file]
+    A[etl.py] --> B[Extract]
+    B --> C[Raw JSON]
+    C --> D[Source validation]
+    D --> E[Transform]
+    E --> F[Processed data validation]
+    F --> G[CSV serialization]
+    G --> H[Round-trip validation]
+    H --> I[Processed CSV]
+
+    J[config.py] -.-> B
+    J -.-> F
+    K[schema.py] -.-> E
+    K -.-> D
+    K -.-> F
 ```
 
 ## Project Structure
@@ -74,11 +104,15 @@ flowchart TD
 ```text
 world-bank-etl/
 ├── data/
-│   └── raw/
+│   ├── raw/
+│   └── processed/
 ├── pipeline/
 │   ├── __init__.py
 │   ├── config.py
-│   └── extract.py
+│   ├── extract.py
+│   ├── schema.py
+│   ├── transform.py
+│   └── validation.py
 ├── .gitignore
 ├── etl.py
 ├── README.md
@@ -95,9 +129,49 @@ world-bank-etl/
 | `pipeline/extract.py` | Data extraction, profiling, persistence and integrity validation |
 | `data/raw/` | Original API responses |
 | `requirements.txt` | Python dependency specification |
+| `pipeline/schema.py` | Centralized column mappings, target data types, composite key and dimensional requirements |
+| `pipeline/transform.py` | Data ingestion, transformation and processed data persistence |
+| `pipeline/validation.py` | Source and processed data quality enforcement |
+| `data/processed/` | Validated and standardized datasets |
 
-The raw data directory is generated during execution
-and excluded from Git version control.
+Both raw and processed data directories are generated
+during pipeline execution and excluded from Git
+version control.
+
+## Target Schema
+
+The processed dataset contains one annual aggregate
+indicator observation per database, indicator, country
+and reference year.
+
+| Column | Data Type |
+|---|---|
+| database_id | string |
+| indicator_id | string |
+| country_code | string |
+| year | int64 |
+| value | float64 |
+| unit | string |
+| unit_multiplier | int64 |
+| frequency | string |
+
+### Composite Key
+
+- database_id
+- indicator_id
+- country_code
+- year
+
+### Data Quality Requirements
+
+- Exact target schema and data types.
+- No missing target values.
+- Unique composite keys.
+- Finite numerical measurements.
+- Complete requested temporal coverage.
+- Consistent extraction scope.
+- Consistent measurement metadata.
+- Aggregate annual observations only.
 
 ## Execution
 
@@ -133,26 +207,36 @@ python -m pip install -r requirements.txt
 python etl.py
 ```
 
-The raw API response will be saved to:
+### 5. Generated Outputs
 
-`data/raw/manufacturing_chl_2000_2024.json`
+- Raw data: `data/raw/manufacturing_chl_2000_2024.json`
+- Processed data: `data/processed/manufacturing_chl_2000_2024.csv`
 
 ## Testing and Validation
 
-The extraction module has undergone manual regression
-testing following its architectural refactoring.
+The pipeline has undergone manual component-level,
+regression, integration and end-to-end testing.
 
-Verified results:
+| Test | Result |
+|---|---|
+| Extraction regression testing | Passed |
+| Import safety | Passed |
+| Transformation of valid data | Passed |
+| Negative data quality tests | 8/8 passed |
+| Original DataFrame preservation | Passed |
+| CSV round-trip integrity | Passed |
+| Deterministic processed output | Passed |
+| End-to-end pipeline execution | Passed |
+| Raw-to-processed consistency | Passed |
 
-- HTTP request execution.
-- Correct output path resolution.
-- Complete retrieval of 25 annual observations.
-- Consistent data profiling results.
-- Binary and semantic integrity validation.
-- Identical SHA-256 hashes before and after refactoring.
-- Independent execution of the data profiling function.
+Negative testing covered duplicate observations,
+missing years, incorrect country codes, invalid
+dimensional granularity, missing measurements,
+infinite measurements, fractional years and
+non-numerical measurements.
 
-Automated regression tests have not yet been implemented.
+Automated tests have not yet been registered in a
+permanent test suite.
 
 ## Project Status
 
@@ -166,7 +250,12 @@ Automated regression tests have not yet been implemented.
 - [x] Raw data integrity validation
 - [x] Modular pipeline architecture
 - [x] Manual regression testing
-- [ ] Data transformation
+- [x] Target schema definition
+- [x] Data transformation
+- [x] Data quality enforcement
+- [x] Processed data persistence
+- [x] Negative testing
+- [x] End-to-end integration testing
 - [ ] Data loading
 - [ ] Exploratory data analysis
 - [ ] Pipeline deployment
@@ -174,10 +263,13 @@ Automated regression tests have not yet been implemented.
 ## Current Limitations
 
 - Single country and indicator.
-- Static extraction configuration and output filename.
+- Static extraction configuration and output filenames.
 - No pagination support.
 - No automatic retry mechanism.
-- Data profiling checks are not yet enforced.
-- Raw data is overwritten on each execution.
+- Restricted to annual aggregate observations.
+- No historical raw or processed data versioning.
+- CSV requires an external schema definition.
+- No transactional consistency across pipeline stages.
 - No automated test suite.
 - Console-based reporting instead of structured logging.
+- No relational database integration yet.

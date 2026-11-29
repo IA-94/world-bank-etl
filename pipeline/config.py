@@ -23,3 +23,17 @@ REQUEST_TIMEOUT = 30
 
 # Raw data output
 RAW_FILE = RAW_DIR / "manufacturing_chl_2000_2024.json"
+
+# Expected measurement metadata
+EXPECTED_METADATA = {
+    "unit": "PT_GDP",
+    "unit_multiplier": 0,
+    "frequency": "A"
+}
+
+# Processed data output
+PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
+
+PROCESSED_FILE = (
+    PROCESSED_DIR / "manufacturing_chl_2000_2024.csv"
+)
