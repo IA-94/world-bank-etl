@@ -28,6 +28,7 @@ development indicators from the World Bank API.
 - Visual Studio Code
 - Pandas 3.1.1
 - SQLite 3.50.4
+- Matplotlib 3.11.2
 
 ## Implemented Functionality
 
@@ -77,6 +78,17 @@ persistence.
 - Automatic transaction commit and rollback.
 - Idempotent loading for identical input.
 
+### Exploratory data analysis and visualization
+
+- Descriptive statistical analysis.
+- Absolute and relative change calculations.
+- Annual absolute and relative variation analysis.
+- Moving average computation.
+- Period-level aggregation and comparison.
+- Trend visualization.
+- Annual change visualization.
+- Period comparison visualization.
+
 ## Architecture
 
 The project follows a modular, function-based architecture,
@@ -118,7 +130,7 @@ flowchart TD
 ```text
 world-bank-etl/
 ├── data/
-|   ├── database/
+│   ├── database/
 │   ├── raw/
 │   └── processed/
 ├── pipeline/
@@ -131,7 +143,10 @@ world-bank-etl/
 │   ├── schema.py
 │   ├── transform.py
 │   └── validation.py
+├── reports/
+│   └── figures/
 ├── .gitignore
+├── analyze.py
 ├── etl.py
 ├── README.md
 └── requirements.txt
@@ -142,6 +157,7 @@ world-bank-etl/
 | Component | Responsibility |
 |---|---|
 | `etl.py` | Pipeline entry point and orchestration |
+| `analyze.py` | Exploratory data analysis, visualization generation and analytical reporting |
 | `pipeline/__init__.py` | Python package initialization |
 | `pipeline/config.py` | Centralized project and API configuration |
 | `pipeline/extract.py` | Data extraction, profiling, persistence and integrity validation |
@@ -228,11 +244,20 @@ python -m pip install -r requirements.txt
 python etl.py
 ```
 
-### 5. Generated Outputs
+### 5. Execute the analysis
+
+```bash
+python analyze.py
+```
+
+### 6. Generated Outputs
 
 - Raw data: `data/raw/manufacturing_chl_2000_2024.json`
 - Processed data: `data/processed/manufacturing_chl_2000_2024.csv`
 - Database: `data/database/world_bank.db`
+- Analytical figure: `reports/figures/trend.png`
+- Analytical figure: `reports/figures/annual_changes.png`
+- Analytical figure: `reports/figures/period_averages.png`
 
 ## Testing and Validation
 
@@ -264,6 +289,50 @@ non-numerical measurements.
 Automated tests have not yet been registered in a
 permanent test suite.
 
+## Exploratory Data Analysis
+
+The analytical module retrieves validated observations
+directly from the SQLite database using parameterized SQL
+queries and Pandas.
+
+The analysis examines the evolution of manufacturing
+value added as a percentage of Chilean GDP between
+2000 and 2024.
+
+### Long-Term Trend
+
+![Manufacturing share trend](reports/figures/trend.png)
+
+Manufacturing's share of Chilean GDP decreased from
+15.19% in 2000 to 9.37% in 2024, representing a decline
+of 5.82 percentage points, or 38.31% relative to its
+initial value.
+
+### Annual Changes
+
+![Annual changes](reports/figures/annual_changes.png)
+
+The largest annual decrease occurred in 2005
+(-1.40 percentage points), while the largest annual
+increase occurred in 2022 (+0.94 percentage points).
+
+### Period Comparison
+
+![Period averages](reports/figures/period_averages.png)
+
+| Period | Average Manufacturing Share |
+|---|---:|
+| 2000–2008 | 13.49% |
+| 2009–2016 | 9.99% |
+| 2017–2024 | 9.22% |
+
+The results indicate a substantial initial decline,
+followed by relative stabilization and a partial
+recovery after the minimum reached in 2021.
+
+A declining share of GDP does not necessarily imply
+a decline in absolute manufacturing output.
+
 ## Project Status
 
 - [x] Project workspace configuration
@@ -283,7 +352,7 @@ permanent test suite.
 - [x] Negative testing
 - [x] End-to-end integration testing
 - [x] Data loading
-- [ ] Exploratory data analysis
+- [x] Exploratory data analysis
 - [ ] Pipeline deployment
 
 ## Current Limitations
